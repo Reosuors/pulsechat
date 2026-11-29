@@ -1,0 +1,11 @@
+# خدمة التحكم بمحرك سوبارو
+fastapi>=0.110
+uvicorn[standard]>=0.27
+pydantic>=2.5
+firebase-admin>=6.4
+# متطلبات سورس سوبارو نفسه (تُثبّت داخل صورة التشغيل)
+telethon>=1.36.0
+python-dotenv>=1.0.0
+yt-dlp>=2024.1.1
+requests>=2.31.0
+qrcode[pil]>=7.4.0
