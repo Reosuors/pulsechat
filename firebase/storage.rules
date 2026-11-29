@@ -1,0 +1,62 @@
+rules_version = '2';
+
+// PulseChat — قواعد أمان Storage
+// المسارات: avatars/{uid}/..., stories/{uid}/..., chats/{chatId}/..., bots/{botId}/
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isImage() {
+      return request.resource.contentType.matches('image/.*');
+    }
+    function isMedia() {
+      return request.resource.contentType.matches('image/.*')
+          || request.resource.contentType.matches('video/.*')
+          || request.resource.contentType.matches('audio/.*')
+          || request.resource.contentType == 'application/pdf';
+    }
+    function under(limitMb) {
+      return request.resource.size < limitMb * 1024 * 1024;
+    }
+    function ownerOf(pathSeg) {
+      return signedIn() && request.auth.uid == pathSeg;
+    }
+
+    // صور الملف الشخصي: 5MB
+    match /avatars/{uid}/{file} {
+      allow read: if signedIn();
+      allow write: if ownerOf(uid) && isImage() && under(5);
+    }
+
+    // الستوري: 25MB، ومسار باسم المستخدم فقط
+    match /stories/{uid}/{file} {
+      allow read: if signedIn();
+      allow write: if ownerOf(uid) && isMedia() && under(25);
+      allow delete: if ownerOf(uid);
+    }
+
+    // مرفقات المحادثات: عضو المحادثة فقط — التحقق من عضوية Firestore مباشرة
+    match /chats/{chatId}/{file} {
+      allow read: if signedIn() && isChatMember(chatId);
+      allow write: if signedIn() && isChatMember(chatId) && isMedia() && under(50);
+      allow delete: if signedIn() && isChatMember(chatId);
+    }
+    function isChatMember(chatId) {
+      return request.auth.uid in
+        firestore.get(/databases/(default)/documents/chats/$(chatId)).data.memberIds;
+    }
+
+    // أصول البوتات
+    match /bots/{botId}/{file} {
+      allow read: if signedIn();
+      allow write: if signedIn() && under(10);
+    }
+
+    // أي مسار آخر ممنوع
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
